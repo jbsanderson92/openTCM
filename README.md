@@ -1,0 +1,2 @@
+# openTCM
+A hardware-agnostic, clean-room technical specification for understanding, monitoring, commanding, or replicating the TCM (Transmission Control Module — Aisin AW55-50SN 5-Speed Automatic) on a 2003–2006 Saab 9-3 (9440 / Trionic 8). All CAN IDs, DLCs, periods, RAM struct offsets, and SH-2 handler addresses below are verified directly from GlobalTIS `01_MOD2865_55560822AA.gbf` (MY06 B207R AW55-50SN, Renesas SH7055).
