@@ -121,8 +121,8 @@ Handler `0x012880` unpacks 10 discrete boolean flags into `0xFFFF8732 + 0x03..0x
 
 - **Manual-Transmission Swap Emulation (`AUT → MAN`):** If an AW55-50SN is replaced with an F35/F40 manual gearbox without reconfiguring T8/ESP/CIM to manual configuration, emulating `0x150` (`10 ms`), `0x128` (`20 ms`, zero torque reduction), `0x320` (`100 ms`, Park/Neutral asserted when clutch depressed, `b3[0] = 0` no warning), and `0x518` (`1000 ms`, nominal ATF temp) prevents `U0101` / `U2106` missing-TCM faults and satisfies T8's cranking interlock.
 - **GMLAN / OBD-II Diagnostics (`0x7E1` → `0x7E9` / `0x5E9`):**
-  - `0x28` (`DisableNormalComm`) mutes periodic TX (`0x150`, `0x128`, `0x320`, `0x518`); `0x20` (`ReturnToNormal`) resumes.
-  - `0xA9` (`ReadDiagnosticInformation`) streams DTCs on `0x5E9`, terminating with **`81 00 00 00 7E`** when fault-free.
+  - `FE 01 28` on `0x101` (or `01 28` on `0x7E1`, `DisableNormalComm`) mutes periodic TX (`0x150`, `0x128`, `0x320`, `0x518`); `FE 01 20` / `01 20` (`ReturnToNormal`) resumes.
+  - `0xA9` (`ReadDiagnosticInformation`, `03 A9 81 10`) streams DTCs on `0x5E9`, terminating with **`81 00 00 00 7E`** when fault-free.
 
 ---
 
@@ -168,10 +168,13 @@ static inline void opentcm_on_pbus_rx(opentcm_t *t, uint16_t id,
         bool down = (d[0] & 0x02u) != 0u;
         if (up && !down && t->target_gear < 5u) t->target_gear++;
         if (down && !up && t->target_gear > 1u) t->target_gear--;
-    } else if ((id == 0x7E1u || id == 0x101u) && dlc >= 2u) {
+    } else if (id == 0x101u && dlc >= 3u && d[0] == 0xFEu && (d[1] & 0xF0u) == 0x00u) {
+        if (d[2] == 0x28u) t->comm_muted = true;
+        if (d[2] == 0x20u) t->comm_muted = false;
+    } else if (id == 0x7E1u && dlc >= 2u && (d[0] & 0xF0u) == 0x00u) {
         if (d[1] == 0x28u) t->comm_muted = true;
         if (d[1] == 0x20u) t->comm_muted = false;
-        if (id == 0x7E1u && d[1] == 0xA9u) {
+        if (d[1] == 0xA9u) {
             const uint8_t no_dtcs[8] = { 0x81u, 0x00u, 0x00u, 0x00u, 0x7Eu, 0, 0, 0 };
             pbus_tx(0x5E9u, no_dtcs, 8u);
         }
